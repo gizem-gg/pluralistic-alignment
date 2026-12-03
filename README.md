@@ -26,7 +26,7 @@ src/pluralistic_alignment/
 │   ├── lexical.py          # MATTR/MTLD diversity
 │   ├── semantic.py         # Embedding similarity
 │   └── diversity.py        # Cross-variety convergence
-│   └── modelcollapse.py     # Model-collapse metrics: LM perplexity, next-token distribution, Gini
+│   └── modelcollapse.py    # Model-collapse metrics: LM perplexity, next-token distribution, Gini
 └── analysis/
     ├── chains.py           # Build editing chains from cache
     ├── stats.py            # Bootstrap CIs, sign tests
