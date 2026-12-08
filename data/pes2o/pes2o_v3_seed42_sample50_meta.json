@@ -1,0 +1,117 @@
+{
+ "commit": "636a503e44a3ca1b58e01fb61eab0825cd574de0",
+ "seed": 42,
+ "shards": [
+  "data/v3/train-0003-of-0136.zst",
+  "data/v3/train-0004-of-0136.zst",
+  "data/v3/train-0007-of-0136.zst",
+  "data/v3/train-0021-of-0136.zst",
+  "data/v3/train-0023-of-0136.zst",
+  "data/v3/train-0033-of-0136.zst",
+  "data/v3/train-0044-of-0136.zst",
+  "data/v3/train-0065-of-0136.zst",
+  "data/v3/train-0111-of-0136.zst",
+  "data/v3/train-0124-of-0136.zst"
+ ],
+ "alloc": {
+  "data/v3/train-0033-of-0136.zst": 3,
+  "data/v3/train-0044-of-0136.zst": 3,
+  "data/v3/train-0065-of-0136.zst": 3,
+  "data/v3/train-0111-of-0136.zst": 2,
+  "data/v3/train-0124-of-0136.zst": 2,
+  "data/v3/train-0003-of-0136.zst": 8,
+  "data/v3/train-0004-of-0136.zst": 8,
+  "data/v3/train-0007-of-0136.zst": 7,
+  "data/v3/train-0021-of-0136.zst": 7,
+  "data/v3/train-0023-of-0136.zst": 7
+ },
+ "rows_min": 120013,
+ "sizes": {
+  "data/v3/train-0003-of-0136.zst": 1188351,
+  "data/v3/train-0004-of-0136.zst": 1177004,
+  "data/v3/train-0007-of-0136.zst": 1183719,
+  "data/v3/train-0021-of-0136.zst": 1129740,
+  "data/v3/train-0023-of-0136.zst": 1093759,
+  "data/v3/train-0033-of-0136.zst": 120056,
+  "data/v3/train-0044-of-0136.zst": 120491,
+  "data/v3/train-0065-of-0136.zst": 120174,
+  "data/v3/train-0111-of-0136.zst": 120071,
+  "data/v3/train-0124-of-0136.zst": 120013
+ },
+ "indices": {
+  "data/v3/train-0003-of-0136.zst": [
+   3905,
+   4165,
+   11395,
+   55302,
+   71482,
+   77397,
+   97080,
+   116939
+  ],
+  "data/v3/train-0004-of-0136.zst": [
+   3478,
+   12280,
+   26062,
+   28657,
+   30495,
+   66237,
+   73563,
+   78907
+  ],
+  "data/v3/train-0007-of-0136.zst": [
+   28893,
+   54987,
+   58878,
+   71426,
+   85181,
+   91924,
+   93850
+  ],
+  "data/v3/train-0021-of-0136.zst": [
+   851,
+   36463,
+   77236,
+   99458,
+   105620,
+   106093,
+   113940
+  ],
+  "data/v3/train-0023-of-0136.zst": [
+   20379,
+   20926,
+   28221,
+   36421,
+   44597,
+   55392,
+   91506
+  ],
+  "data/v3/train-0033-of-0136.zst": [
+   13396,
+   44118,
+   100072
+  ],
+  "data/v3/train-0044-of-0136.zst": [
+   12156,
+   12676,
+   49797
+  ],
+  "data/v3/train-0065-of-0136.zst": [
+   45082,
+   47052,
+   111082
+  ],
+  "data/v3/train-0111-of-0136.zst": [
+   34671,
+   79131
+  ],
+  "data/v3/train-0124-of-0136.zst": [
+   5695,
+   105791
+  ]
+ },
+ "est_docs": {
+  "s2orc": 12737066.0,
+  "s2ag": 34635438.0
+ }
+}
