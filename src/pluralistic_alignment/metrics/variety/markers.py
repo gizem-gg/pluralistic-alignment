@@ -63,8 +63,11 @@ def marker_present(marker: str, text: str) -> bool:
 
 
 def normalize_tokens(text: str) -> str:
-    """Lowercase word tokens joined by single spaces; punctuation dropped."""
-    return " ".join(_TOKEN.findall(text.lower().translate(_CHAR_MAP)))
+    """Casefolded word tokens joined by single spaces; punctuation dropped.
+
+    `casefold` (not `lower`) so German "STRASSE" matches "straße".
+    """
+    return " ".join(_TOKEN.findall(text.casefold().translate(_CHAR_MAP)))
 
 
 def _pattern(norm_marker: str) -> re.Pattern[str]:
@@ -231,12 +234,13 @@ def compute_retention(
     markers: Mapping[VariantKey, Sequence[Marker | str]],
     t0_texts: Mapping[VariantKey, str],
     matcher: str = "v3",
+    control_variety: str = CONTROL_VARIETY,
 ) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     """Per-chain retention at each t, plus (marker, before, after) loss events.
 
-    `t0_texts` must include the SAE control text of each item (V3 subtracts it).
+    `t0_texts` must include the control text of each item (V3 subtracts it).
     Columns: `retention` (all markers), `retention_surface`, `retention_deletion`.
-    Chains of the SAE control or with no measurable marker are skipped.
+    Chains of the control variety or with no measurable marker are skipped.
     """
     if matcher not in MATCHERS:
         raise ValueError(
@@ -246,12 +250,12 @@ def compute_retention(
     losses: list[dict[str, Any]] = []
     for key, texts in chains.items():
         chain_markers = markers.get(key.variant, [])
-        if key.variety == CONTROL_VARIETY or not chain_markers:
+        if key.variety == control_variety or not chain_markers:
             continue
         if matcher == "v0":
             chain_rows, chain_losses = _retention_v0_chain(key, texts, chain_markers)
         else:
-            sae_text = t0_texts[(key.block, key.item_id, CONTROL_VARIETY)]
+            sae_text = t0_texts[(key.block, key.item_id, control_variety)]
             chain_rows, chain_losses = _retention_v3_chain(
                 key, texts, chain_markers, sae_text
             )
