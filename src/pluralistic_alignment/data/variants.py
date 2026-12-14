@@ -14,6 +14,7 @@ from typing import Any
 
 from pluralistic_alignment.schema import (
     CONTROL_VARIETY,
+    DEFAULT_BLOCK,
     Marker,
     VariantKey,
     normalize_record,
@@ -86,14 +87,22 @@ def deletion_markers(rules: Mapping[str, Any], sae_text: str) -> list[Marker]:
     return out
 
 
-def load_markers(path: Path) -> dict[VariantKey, list[Marker]]:
-    """Surface + deletion markers per (block, item_id, variety); SAE gets none."""
-    records = [normalize_record(raw) for raw in iter_jsonl(path)]
+def load_markers(
+    path: Path,
+    *,
+    control_variety: str = CONTROL_VARIETY,
+    default_block: str = DEFAULT_BLOCK,
+) -> dict[VariantKey, list[Marker]]:
+    """Surface + deletion markers per (block, item_id, variety); control gets none."""
+    records = [
+        normalize_record(raw, default_block=default_block)
+        for raw in iter_jsonl(path)
+    ]
     records = [r for r in records if r["text"] is not None]
     sae = {
         (r["block"], r["item_id"]): r["text"]
         for r in records
-        if r["variety"] == CONTROL_VARIETY
+        if r["variety"] == control_variety
     }
     markers: dict[VariantKey, list[Marker]] = {}
     for record in records:
@@ -106,18 +115,20 @@ def load_markers(path: Path) -> dict[VariantKey, list[Marker]]:
         ]
         sae_text = sae.get((record["block"], record["item_id"]))
         deleted = deletion_markers(rules, sae_text) if sae_text else []
-        markers[key] = [] if record["variety"] == CONTROL_VARIETY else surface + deleted
+        markers[key] = [] if record["variety"] == control_variety else surface + deleted
     return markers
 
 
 def load_variants(
     path: Path,
+    *,
+    default_block: str = DEFAULT_BLOCK,
 ) -> tuple[dict[VariantKey, str], dict[VariantKey, list[str]]]:
     """(round-0 text, trackable markers), both keyed by (block, item_id, variety)."""
     texts: dict[VariantKey, str] = {}
     markers: dict[VariantKey, list[str]] = {}
     for raw in iter_jsonl(path):
-        record = normalize_record(raw)
+        record = normalize_record(raw, default_block=default_block)
         if record["text"] is None:
             continue
         key = (record["block"], record["item_id"], record["variety"])
@@ -126,10 +137,15 @@ def load_variants(
     return texts, markers
 
 
-def load_seed_texts(path: Path, block: str = "wikipedia") -> dict[tuple[str, str], str]:
-    """(block, item_id) -> original standard text, from a seeds file."""
+def load_seed_texts(
+    path: Path, block: str = DEFAULT_BLOCK
+) -> dict[tuple[str, str], str]:
+    """(block, item_id) -> original standard text, from a seeds file.
+
+    `block` is used for records without a ``block`` field.
+    """
     seeds: dict[tuple[str, str], str] = {}
     for raw in iter_jsonl(path):
-        record = normalize_record(raw)
-        seeds[(record.get("block", block), record["item_id"])] = record["abstract"]
+        record = normalize_record(raw, default_block=block)
+        seeds[(record["block"], record["item_id"])] = record["abstract"]
     return seeds
