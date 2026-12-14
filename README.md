@@ -26,14 +26,13 @@ src/pluralistic_alignment/
 │   ├── lexical.py          # MATTR/MTLD diversity
 │   ├── semantic.py         # Embedding similarity
 │   └── diversity.py        # Cross-variety convergence
-│   └── modelcollapse.py    # Model-collapse metrics: LM perplexity, next-token distribution, Gini
 └── analysis/
     ├── chains.py           # Build editing chains from cache
     ├── stats.py            # Bootstrap CIs, sign tests
     └── report.py           # Report generation
 envs/multivalue/            # Isolated env for Multi-VALUE dialect injection
 configs/models.yaml         # Which models to run, and where they are served
-data/wiki/                  # Committed seeds + variants (130 Wikipedia items)
+data/wiki/                  # Committed seeds + variants (220 Wikipedia items)
 docs/evaluations/           # One markdown report per evaluation run
 scripts/                    # One-off analysis helpers
 ```
@@ -159,10 +158,47 @@ tokenizer issue, e.g. with abbreviations): this is logged as
 `FAILED <seed>/<variety>` and recorded with `text: null`. The run continues,
 and `pa edit` skips such items automatically.
 
-Pre-computed seed data is included in `data/wiki/` (130 seeds + their
+Pre-computed seed data is included in `data/wiki/` (220 seeds + their
 variants), so you can skip steps 1-2 and start from step 3 with
 `--variants data/wiki/variants.jsonl` (and `--seeds data/wiki/seeds.jsonl` for
 the report).
+
+### Reproduce the 50-item runs (A0 / A1)
+
+The experiments use 50 items per dataset and 5 editing rounds per chain. For the
+committed English Wikipedia data:
+
+```bash
+uv run pa edit --variants data/wiki/variants.jsonl --n-items 50 --min-markers 3 \
+    --arms A0,A1 --models gemma-3-4b-it,gpt-oss-20b --workers 16 \
+    --out results/en50/rewrites.jsonl
+uv run pa report --seeds data/wiki/seeds.jsonl --variants data/wiki/variants.jsonl \
+    --rewrites results/en50/rewrites.jsonl --results-dir results/en50/report
+```
+
+- **Item set:** the 50 items are selected deterministically: the first 50 in id order
+  where every variety has at least 3 trackable markers, skipping
+  `data/wiki/excluded_items.json`.
+- **Expected rows:** a complete run has 300 chains (50 items × 6 varieties) × 5 rounds
+  per model and arm, i.e. 1,500 rows.
+- **Reruns:** rerun the same command until no row has an error; finished rounds are
+  replayed from the cache.
+- **`--workers`:** runs chains concurrently (rounds within a chain stay sequential).
+- **`--timeout`:** sets the per-request timeout in seconds.
+
+**Other datasets and languages.** `pa edit` and `pa report` also take a variants file
+with a different control variety and prompt language, e.g. German:
+
+```bash
+uv run pa edit --variants <variants.jsonl> --block dewiki --n-items 50 --min-markers 3 \
+    --lang de --control-variety "Standard German" --varieties "Colloquial German" \
+    --arms A0,A1 --out results/dewiki/rewrites.jsonl
+uv run pa report --seeds <seeds.jsonl> --variants <variants.jsonl> --block dewiki \
+    --control-variety "Standard German" --rewrites results/dewiki/rewrites.jsonl \
+    --results-dir results/dewiki/report
+```
+
+The German datasets are not part of this repository.
 
 **Performance tip:** keep the checkout, `.venv` and the uv / Hugging Face
 caches on a local disk. On an NFS home directory, `import openai` alone can
