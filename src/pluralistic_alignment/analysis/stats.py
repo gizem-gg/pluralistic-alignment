@@ -38,6 +38,8 @@ def aggregate_with_ci(
     df: pd.DataFrame, value_col: str, group_cols: list[str]
 ) -> pd.DataFrame:
     """Mean of `value_col` per group with a bootstrap CI over items."""
+    if df.empty:
+        return pd.DataFrame()
     rows: list[dict[str, Any]] = []
     for group_key, sub in df.groupby(group_cols):
         values = sub[value_col].dropna().tolist()

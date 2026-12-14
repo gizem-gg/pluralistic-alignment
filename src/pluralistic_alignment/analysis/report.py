@@ -43,7 +43,7 @@ from pluralistic_alignment.metrics.semantic import (
 )
 from pluralistic_alignment.metrics.variety.markers import compute_retention
 from pluralistic_alignment.paths import check_output_path
-from pluralistic_alignment.schema import MAX_T, ChainKey
+from pluralistic_alignment.schema import CONTROL_VARIETY, DEFAULT_BLOCK, MAX_T, ChainKey
 
 AUDIT_SAMPLE_SIZE = 30
 AUDIT_SEED = 42
@@ -60,6 +60,8 @@ class ReportInputs:
     variants: Path
     rewrites: Sequence[Path]
     retention_matcher: str = "v3"
+    control_variety: str | None = None
+    block: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,23 +84,30 @@ def wrapper_count(chains: Mapping[ChainKey, list[str]]) -> tuple[int, int]:
 
 def compute_metrics(inputs: ReportInputs, embedder: Embedder) -> PerChainMetrics:
     """All metrics for every complete chain."""
-    seeds = load_seed_texts(inputs.seeds)
-    t0_texts, _ = load_variants(inputs.variants)
-    markers = load_markers(inputs.variants)
+    control = inputs.control_variety or CONTROL_VARIETY
+    block = inputs.block or DEFAULT_BLOCK
+    seeds = load_seed_texts(inputs.seeds, block=block)
+    t0_texts, _ = load_variants(inputs.variants, default_block=block)
+    markers = load_markers(
+        inputs.variants, control_variety=control, default_block=block
+    )
     chains = build_full_chains(t0_texts, load_rewrites(inputs.rewrites))
     print(f"{len(chains)} complete chains (t=0..{MAX_T})")
     flagged, total = wrapper_count(chains)
     if flagged:
         print(f"WARNING: {flagged}/{total} edited texts look like chat-wrapper output")
     retention, losses = compute_retention(
-        chains, markers, t0_texts, matcher=inputs.retention_matcher
+        chains, markers, t0_texts, matcher=inputs.retention_matcher,
+        control_variety=control,
     )
     print(f"retention matcher: {inputs.retention_matcher}")
     embeddings = compute_embeddings(chains, embedder)
     return PerChainMetrics(
         retention=retention,
-        convergence=compute_convergence(embeddings),
-        lexical_convergence=compute_lexical_convergence(chains),
+        convergence=compute_convergence(embeddings, control_variety=control),
+        lexical_convergence=compute_lexical_convergence(
+            chains, control_variety=control,
+        ),
         lexical=compute_lexical_diversity(chains),
         semantic=compute_semantic_preservation(embeddings, seeds, embedder),
         losses=losses,
