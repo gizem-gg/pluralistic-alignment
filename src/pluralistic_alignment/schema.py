@@ -61,9 +61,13 @@ class ChainKey:
             "arm": self.arm,
         }
 
+
 """Changed by GIZEM"""
+
+
 def normalize_record(
-    raw: dict[str, Any], *, default_block: str = DEFAULT_BLOCK) -> dict[str, Any]:
+    raw: dict[str, Any], *, default_block: str = DEFAULT_BLOCK
+) -> dict[str, Any]:
     """Copy of `raw` in the current schema (legacy field names mapped)."""
     record = dict(raw)
     if "item_id" not in record and "seed_id" in record:
