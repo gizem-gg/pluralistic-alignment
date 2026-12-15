@@ -39,15 +39,26 @@ def _cmd_seeds(args: argparse.Namespace) -> None:
 
 
 def _cmd_edit(args: argparse.Namespace) -> None:
-    from pluralistic_alignment.data.selection import select_items  # noqa: PLC0415
+    from pluralistic_alignment.data.selection import (  # noqa: PLC0415
+        SelectionConfig,
+        select_items,
+    )
     from pluralistic_alignment.data.variants import load_variants  # noqa: PLC0415
     from pluralistic_alignment.editing.arms import build_arm  # noqa: PLC0415
     from pluralistic_alignment.editing.clients import CallSettings, build_models  # noqa: PLC0415
     from pluralistic_alignment.editing.loop import RunPlan, run  # noqa: PLC0415
     from pluralistic_alignment.settings import load_models_config  # noqa: PLC0415
 
-    items = set(select_items(args.variants, args.n_items, args.min_markers))
-    texts, _ = load_variants(args.variants)
+    cfg = SelectionConfig()
+    if args.varieties:
+        cfg.varieties = tuple(args.varieties.split(","))
+    if args.control_variety:
+        cfg.control_variety = args.control_variety
+    if args.block:
+        cfg.default_block = args.block
+
+    items = set(select_items(args.variants, args.n_items, args.min_markers, cfg))
+    texts, _ = load_variants(args.variants, default_block=cfg.default_block)
     chains = {k: v for k, v in texts.items() if (k[0], k[1]) in items}
     models = build_models(load_models_config())
     if args.models:
@@ -55,9 +66,13 @@ def _cmd_edit(args: argparse.Namespace) -> None:
         models = [m for m in models if m.name in wanted]
         if missing := wanted - {m.name for m in models}:
             raise SystemExit(f"unknown model(s): {sorted(missing)}")
-    plan = RunPlan(chains, models, [build_arm(a) for a in args.arms.split(",")])
-    settings = CallSettings(args.temperature, args.max_retries, args.sleep_between)
-    run(plan, args.out, settings)
+    plan = RunPlan(
+        chains, models, [build_arm(a, lang=args.lang) for a in args.arms.split(",")]
+    )
+    settings = CallSettings(
+        args.temperature, args.max_retries, args.sleep_between, args.timeout
+    )
+    run(plan, args.out, settings, workers=args.workers)
 
 
 def _cmd_report(args: argparse.Namespace) -> None:
@@ -68,7 +83,9 @@ def _cmd_report(args: argparse.Namespace) -> None:
     from pluralistic_alignment.metrics.semantic import load_embedder  # noqa: PLC0415
 
     inputs = ReportInputs(
-        args.seeds, args.variants, args.rewrites, args.retention_matcher
+        args.seeds, args.variants, args.rewrites, args.retention_matcher,
+        control_variety=args.control_variety,
+        block=args.block,
     )
     write_report(inputs, args.results_dir, load_embedder(args.embedder))
 
@@ -97,6 +114,42 @@ def build_parser() -> argparse.ArgumentParser:
     edit.add_argument("--temperature", type=float, default=0.7)
     edit.add_argument("--max-retries", type=int, default=3)
     edit.add_argument("--sleep-between", type=float, default=0.0)
+    edit.add_argument(
+        "--block",
+        default=None,
+        help='default block name for records without a block field '
+        '(e.g. "dewiki", "massive", "xsid"); defaults to "wikipedia"',
+    )
+    edit.add_argument(
+        "--control-variety",
+        default=None,
+        help="control variety name to skip during selection "
+        '(default: "SAE"; use "Standard German" for German data)',
+    )
+    edit.add_argument(
+        "--varieties",
+        default=None,
+        help="comma-separated non-control varieties for selection "
+        '(e.g. "Colloquial German")',
+    )
+    edit.add_argument(
+        "--lang",
+        default="en",
+        choices=["en", "de"],
+        help="prompt language: en (English, default) or de (German)",
+    )
+    edit.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help="per-request timeout in seconds (default: SDK default, 600 s)",
+    )
+    edit.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="chains run concurrently (rounds within a chain stay sequential)",
+    )
     edit.set_defaults(func=_cmd_edit)
 
     report = sub.add_parser("report", help="metrics from cached edits")
@@ -108,10 +161,22 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--results-dir", type=Path, default=RESULTS_DIR / "report")
     report.add_argument("--embedder", default="Qwen/Qwen3-Embedding-0.6B")
     report.add_argument(
+        "--block",
+        default=None,
+        help='block name for records without a block field '
+        '(e.g. "dewiki", "massive", "xsid"); defaults to "wikipedia"',
+    )
+    report.add_argument(
+        "--control-variety",
+        default=None,
+        help="control variety name "
+        '(default: "SAE"; use "Standard German" for German data)',
+    )
+    report.add_argument(
         "--retention-matcher",
         choices=["v3", "v0"],
         default="v3",
-        help="v3: whole-token, excess over SAE, surface+deletion markers; "
+        help="v3: whole-token, excess over control, surface+deletion markers; "
         "v0: legacy substring+fuzzy (July 2026 numbers)",
     )
     report.set_defaults(func=_cmd_report)
