@@ -62,20 +62,21 @@ class ChainKey:
         }
 
 
-"""Changed by GIZEM"""
-
-
 def normalize_record(
     raw: dict[str, Any], *, default_block: str = DEFAULT_BLOCK
 ) -> dict[str, Any]:
-    """Copy of `raw` in the current schema (legacy field names mapped)."""
+    """Copy of `raw` in the current schema (legacy field names mapped).
+
+    ``default_block`` is used when the raw record has no ``block`` field;
+    defaults to :data:`DEFAULT_BLOCK` (``"wikipedia"``) for backward
+    compatibility.
+    """
     record = dict(raw)
     if "item_id" not in record and "seed_id" in record:
         record["item_id"] = record.pop("seed_id")
     if "arm" not in record and "condition" in record:
         condition = record.pop("condition")
         record["arm"] = CONDITION_TO_ARM.get(condition, condition)
-    """Changed by GIZEM"""
     record.setdefault("block", default_block)
     return record
 
