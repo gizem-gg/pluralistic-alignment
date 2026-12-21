@@ -33,19 +33,27 @@ def load_embedder(name: str = EMBEDDER_NAME) -> Embedder:
     from sentence_transformers import SentenceTransformer  # noqa: PLC0415 - heavy
 
     # encode() is overloaded, so it does not match the Protocol structurally.
-    return cast("Embedder", SentenceTransformer(name))
+    # Half-precision weights give inexact unit vectors (cosines above 1).
+    model = SentenceTransformer(name, model_kwargs={"dtype": "float32"})
+    return cast("Embedder", model)
 
 
 def encode(embedder: Embedder, texts: Sequence[str]) -> np.ndarray:
-    """Unit-normalized embeddings, batched."""
-    return np.asarray(
+    """Unit-normalized float32 embeddings, batched.
+
+    Vectors are normalized here, in float32, so that their dot products are
+    cosine similarities whatever precision the model ran in.
+    """
+    vectors = np.asarray(
         embedder.encode(
             list(texts),
             batch_size=64,
             show_progress_bar=False,
-            normalize_embeddings=True,
-        )
+            normalize_embeddings=False,
+        ),
+        dtype=np.float32,
     )
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
 
 def compute_embeddings(
