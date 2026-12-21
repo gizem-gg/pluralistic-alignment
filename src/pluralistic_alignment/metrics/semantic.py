@@ -91,3 +91,20 @@ def compute_semantic_preservation(
             for t, vec in enumerate(vecs)
         )
     return pd.DataFrame(rows)
+
+
+def compute_round0_similarity(
+    embeddings: Mapping[ChainKey, np.ndarray],
+) -> pd.DataFrame:
+    """Cosine similarity of every round t >= 1 to the chain's own round 0.
+
+    Round 0 is the text the model was given (e.g. the dialect variant), so this
+    isolates what editing changed; `semantic_preservation` compares with the
+    standard seed instead.
+    """
+    rows: list[dict[str, Any]] = [
+        {**key.fields(), "t": t, "similarity_to_round0": float(vecs[t] @ vecs[0])}
+        for key, vecs in embeddings.items()
+        for t in range(1, len(vecs))
+    ]
+    return pd.DataFrame(rows)
