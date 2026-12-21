@@ -23,6 +23,7 @@ src/pluralistic_alignment/
 │   └── postprocess.py      # Output cleanup
 ├── metrics/
 │   ├── consecutive.py      # Similarity between consecutive rounds
+│   ├── nli.py              # Claim-level NLI content preservation
 │   ├── variety/markers.py  # Feature retention metric
 │   ├── lexical.py          # MATTR/MTLD diversity
 │   ├── semantic.py         # Embedding similarity
@@ -137,7 +138,7 @@ Outputs of `pa report` (in `--results-dir`):
 
 | File | Contents |
 |---|---|
-| `results.csv` | All metrics per (variety, model, arm, t) with bootstrap 95% CIs: `retention` / `retention_surface` / `retention_deletion` (dialect-feature retention), `semantic_preservation` (cosine to the original seed), `convergence` (pairwise cross-variety cosine), `convergence_to_sae`, `lexical_convergence`, MATTR/MTLD, `step_semantic_similarity` / `step_jaccard` / `step_edit_similarity` (round t vs. round t-1) |
+| `results.csv` | All metrics per (variety, model, arm, t) with bootstrap 95% CIs: `retention` / `retention_surface` / `retention_deletion` (dialect-feature retention), `semantic_preservation` (cosine to the original seed), `convergence` (pairwise cross-variety cosine), `convergence_to_sae`, `lexical_convergence`, MATTR/MTLD, `step_semantic_similarity` / `step_jaccard` / `step_edit_similarity` (round t vs. round t-1); with `pa report --nli` also `nli_edit_supported` / `nli_edit_contradicted` / `nli_original_retained` / `nli_original_contradicted` (claim-level NLI, round t vs. round 0) |
 | `compounding_stat.csv`, `sign_test.json` | Does retention keep falling over rounds? |
 | `audit_sample.jsonl` | 30 sampled marker-loss events for manual labelling |
 | `results_table.tex`, `results.pdf` | Retention table and figure |

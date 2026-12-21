@@ -40,6 +40,11 @@ from pluralistic_alignment.metrics.diversity import (
     compute_lexical_convergence,
 )
 from pluralistic_alignment.metrics.lexical import compute_lexical_diversity
+from pluralistic_alignment.metrics.nli import (
+    NLI_COLS,
+    NLIModel,
+    compute_nli_preservation,
+)
 from pluralistic_alignment.metrics.semantic import (
     Embedder,
     compute_embeddings,
@@ -79,6 +84,7 @@ class PerChainMetrics:
     semantic: pd.DataFrame
     step_similarity: pd.DataFrame
     losses: list[dict[str, Any]]
+    nli: pd.DataFrame | None = None
 
 
 def wrapper_count(chains: Mapping[ChainKey, list[str]]) -> tuple[int, int]:
@@ -87,7 +93,9 @@ def wrapper_count(chains: Mapping[ChainKey, list[str]]) -> tuple[int, int]:
     return sum(looks_wrapped(text) for text in edited), len(edited)
 
 
-def compute_metrics(inputs: ReportInputs, embedder: Embedder) -> PerChainMetrics:
+def compute_metrics(
+    inputs: ReportInputs, embedder: Embedder, nli_model: NLIModel | None = None
+) -> PerChainMetrics:
     """All metrics for every complete chain."""
     control = inputs.control_variety or CONTROL_VARIETY
     block = inputs.block or DEFAULT_BLOCK
@@ -117,6 +125,7 @@ def compute_metrics(inputs: ReportInputs, embedder: Embedder) -> PerChainMetrics
         semantic=compute_semantic_preservation(embeddings, seeds, embedder),
         step_similarity=compute_step_similarity(chains, embeddings),
         losses=losses,
+        nli=compute_nli_preservation(chains, nli_model) if nli_model else None,
     )
 
 
@@ -183,6 +192,11 @@ def aggregate(metrics: PerChainMetrics) -> pd.DataFrame:
             for col in STEP_COLS
         ),
     ]
+    if metrics.nli is not None:
+        parts += [
+            aggregate_with_ci(metrics.nli, col, CHAIN_COLS).assign(metric=col)
+            for col in NLI_COLS
+        ]
     return pd.concat(parts, ignore_index=True)
 
 
@@ -260,9 +274,14 @@ def write_figure(results: pd.DataFrame, out_path: Path) -> None:
     fig.savefig(out_path)
 
 
-def write_report(inputs: ReportInputs, results_dir: Path, embedder: Embedder) -> None:
+def write_report(
+    inputs: ReportInputs,
+    results_dir: Path,
+    embedder: Embedder,
+    nli_model: NLIModel | None = None,
+) -> None:
     """Compute everything and write the six output files."""
-    metrics = compute_metrics(inputs, embedder)
+    metrics = compute_metrics(inputs, embedder, nli_model)
     check_output_path(results_dir, set(metrics.retention.get("block", [])))
     for warning in sanity_warnings(metrics):
         print(f"WARNING: {warning}")
