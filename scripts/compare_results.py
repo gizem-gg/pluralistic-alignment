@@ -8,16 +8,19 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from pluralistic_alignment.analysis.report import write_latex_table
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "results" / "wiki" / "runs"
 REPRO = ROOT / "results" / "repro"
 KEY_COLS = ["metric", "lexical_metric", "variety", "model", "condition", "t"]
-EXACT_FILES = ("results_table.tex", "audit_sample.jsonl")
+EXACT_FILES = ("audit_sample.jsonl",)
 
 
 def _metric_label(row: pd.Series) -> str:
@@ -59,6 +62,15 @@ def compare_results_csv(orig_path: Path, new_path: Path) -> list[str]:
     return lines
 
 
+def same_pooled_table(orig_dir: Path, new_dir: Path) -> bool:
+    """Original tables pool arms and models, so rebuild that from the new CSV."""
+    results = pd.read_csv(new_dir / "results.csv")
+    with tempfile.TemporaryDirectory() as tmp:
+        table = Path(tmp) / "results_table.tex"
+        write_latex_table(results[results["metric"] == "retention"], table)
+        return table.read_bytes() == (orig_dir / "results_table.tex").read_bytes()
+
+
 def compare_run(run: str) -> list[str]:
     """Report lines for one run."""
     orig_dir, new_dir = ORIGINAL / run, REPRO / run
@@ -72,6 +84,8 @@ def compare_run(run: str) -> list[str]:
         (new_dir / "sign_test.json").read_text()
     )
     lines.append(f"  sign_test.json              {'identical' if same else 'DIFFERS'}")
+    same = same_pooled_table(orig_dir, new_dir)
+    lines.append(f"  results_table.tex (pooled)  {'identical' if same else 'DIFFERS'}")
     for name in EXACT_FILES:
         same = (orig_dir / name).read_bytes() == (new_dir / name).read_bytes()
         lines.append(f"  {name:<27} {'identical' if same else 'DIFFERS'}")
