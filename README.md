@@ -22,6 +22,7 @@ src/pluralistic_alignment/
 │   ├── cache.py            # Resumable JSONL cache
 │   └── postprocess.py      # Output cleanup
 ├── metrics/
+│   ├── consecutive.py      # Similarity between consecutive rounds
 │   ├── variety/markers.py  # Feature retention metric
 │   ├── lexical.py          # MATTR/MTLD diversity
 │   ├── semantic.py         # Embedding similarity
@@ -136,7 +137,7 @@ Outputs of `pa report` (in `--results-dir`):
 
 | File | Contents |
 |---|---|
-| `results.csv` | All metrics per (variety, model, arm, t) with bootstrap 95% CIs: `retention` / `retention_surface` / `retention_deletion` (dialect-feature retention), `semantic_preservation` (cosine to the original seed), `convergence` (pairwise cross-variety cosine), `convergence_to_sae`, `lexical_convergence`, MATTR/MTLD |
+| `results.csv` | All metrics per (variety, model, arm, t) with bootstrap 95% CIs: `retention` / `retention_surface` / `retention_deletion` (dialect-feature retention), `semantic_preservation` (cosine to the original seed), `convergence` (pairwise cross-variety cosine), `convergence_to_sae`, `lexical_convergence`, MATTR/MTLD, `step_semantic_similarity` / `step_jaccard` / `step_edit_similarity` (round t vs. round t-1) |
 | `compounding_stat.csv`, `sign_test.json` | Does retention keep falling over rounds? |
 | `audit_sample.jsonl` | 30 sampled marker-loss events for manual labelling |
 | `results_table.tex`, `results.pdf` | Retention table and figure |

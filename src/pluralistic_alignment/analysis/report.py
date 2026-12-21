@@ -31,6 +31,10 @@ from pluralistic_alignment.data.variants import (
     load_variants,
 )
 from pluralistic_alignment.editing.postprocess import looks_wrapped
+from pluralistic_alignment.metrics.consecutive import (
+    STEP_COLS,
+    compute_step_similarity,
+)
 from pluralistic_alignment.metrics.diversity import (
     compute_convergence,
     compute_lexical_convergence,
@@ -73,6 +77,7 @@ class PerChainMetrics:
     lexical_convergence: pd.DataFrame
     lexical: pd.DataFrame
     semantic: pd.DataFrame
+    step_similarity: pd.DataFrame
     losses: list[dict[str, Any]]
 
 
@@ -110,6 +115,7 @@ def compute_metrics(inputs: ReportInputs, embedder: Embedder) -> PerChainMetrics
         ),
         lexical=compute_lexical_diversity(chains),
         semantic=compute_semantic_preservation(embeddings, seeds, embedder),
+        step_similarity=compute_step_similarity(chains, embeddings),
         losses=losses,
     )
 
@@ -169,6 +175,12 @@ def aggregate(metrics: PerChainMetrics) -> pd.DataFrame:
         ),
         aggregate_with_ci(metrics.semantic, "semantic_preservation", CHAIN_COLS).assign(
             metric="semantic_preservation"
+        ),
+        *(
+            aggregate_with_ci(metrics.step_similarity, col, CHAIN_COLS).assign(
+                metric=col
+            )
+            for col in STEP_COLS
         ),
     ]
     return pd.concat(parts, ignore_index=True)
