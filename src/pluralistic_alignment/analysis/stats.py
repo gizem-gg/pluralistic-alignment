@@ -59,6 +59,60 @@ def aggregate_with_ci(
     return pd.DataFrame(rows)
 
 
+def paired_arm_differences(
+    retention: pd.DataFrame, baseline: str = "A0", treatment: str = "A1"
+) -> pd.DataFrame:
+    """Treatment minus baseline retention, paired by item, for t >= 1.
+
+    One row per block, model, variety and t; variety "all" first averages each
+    item's paired differences over varieties. Only chains measured in both arms
+    count. The CI is a bootstrap over items, the p-value a two-sided sign test.
+    """
+    keys = ["block", "model", "variety", "item_id", "t"]
+    later = retention[retention["t"] >= 1].dropna(subset=["retention"])
+    pairs = later.loc[later["arm"] == baseline, [*keys, "retention"]].merge(
+        later.loc[later["arm"] == treatment, [*keys, "retention"]],
+        on=keys,
+        suffixes=("_base", "_treat"),
+    )
+    if pairs.empty:
+        return pd.DataFrame()
+    pairs["diff"] = pairs["retention_treat"] - pairs["retention_base"]
+    pooled = pairs.groupby(["block", "model", "item_id", "t"], as_index=False)[
+        ["retention_base", "retention_treat", "diff"]
+    ].mean()
+    both = pd.concat([pooled.assign(variety="all"), pairs], ignore_index=True)
+
+    rows: list[dict[str, Any]] = []
+    group_cols = ["block", "model", "variety", "t"]
+    for group_key, sub in both.groupby(group_cols):
+        diffs = sub["diff"].to_numpy()
+        mean, lo, hi = bootstrap_ci(diffs)
+        if len(diffs) < MIN_BOOTSTRAP_N:
+            lo = hi = float("nan")
+        n_up, n_down = int((diffs > 0).sum()), int((diffs < 0).sum())
+        rows.append(
+            {
+                **dict(zip(group_cols, group_key, strict=True)),
+                "comparison": f"{treatment}-{baseline}",
+                "n_items": len(diffs),
+                f"mean_{baseline}": float(sub["retention_base"].mean()),
+                f"mean_{treatment}": float(sub["retention_treat"].mean()),
+                "mean_diff": mean,
+                "ci_lo": lo,
+                "ci_hi": hi,
+                "n_higher": n_up,
+                "n_lower": n_down,
+                "sign_test_p": (
+                    float(stats.binomtest(n_up, n_up + n_down).pvalue)
+                    if n_up + n_down
+                    else float("nan")
+                ),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def compounding_stat(retention: pd.DataFrame, max_t: int = MAX_T) -> pd.DataFrame:
     """Share of total t=max_t loss that happens after t=1, macro over items."""
     pivot = retention.pivot_table(
