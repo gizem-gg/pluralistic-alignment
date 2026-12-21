@@ -87,7 +87,12 @@ def _cmd_report(args: argparse.Namespace) -> None:
         control_variety=args.control_variety,
         block=args.block,
     )
-    write_report(inputs, args.results_dir, load_embedder(args.embedder))
+    nli_model = None
+    if args.nli:
+        from pluralistic_alignment.metrics.nli import CrossEncoderNLI  # noqa: PLC0415
+
+        nli_model = CrossEncoderNLI()
+    write_report(inputs, args.results_dir, load_embedder(args.embedder), nli_model)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -160,6 +165,11 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--rewrites", type=Path, nargs="+", required=True)
     report.add_argument("--results-dir", type=Path, default=RESULTS_DIR / "report")
     report.add_argument("--embedder", default="Qwen/Qwen3-Embedding-0.6B")
+    report.add_argument(
+        "--nli",
+        action="store_true",
+        help="also run claim-level NLI content preservation checks (slower)",
+    )
     report.add_argument(
         "--block",
         default=None,
