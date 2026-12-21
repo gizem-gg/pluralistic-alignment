@@ -25,6 +25,7 @@ from pluralistic_alignment.analysis.chains import build_full_chains, load_rewrit
 from pluralistic_alignment.analysis.stats import (
     aggregate_with_ci,
     compounding_stat,
+    paired_arm_differences,
     sign_test_slopes,
 )
 from pluralistic_alignment.data.variants import (
@@ -307,6 +308,9 @@ def write_report(
     )
     (results_dir / "sign_test.json").write_text(
         json.dumps(sign_test_slopes(metrics.retention), indent=2)
+    )
+    paired_arm_differences(metrics.retention).to_csv(
+        results_dir / "arm_comparison.csv", index=False
     )
     write_audit_sample(metrics.losses, results_dir / "audit_sample.jsonl")
     for suffix, run in split_runs(results):

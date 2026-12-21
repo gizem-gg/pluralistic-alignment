@@ -140,6 +140,7 @@ Outputs of `pa report` (in `--results-dir`):
 |---|---|
 | `results.csv` | All metrics per (variety, model, arm, t) with bootstrap 95% CIs: `retention` / `retention_surface` / `retention_deletion` (dialect-feature retention), `semantic_preservation` (cosine to the original seed), `convergence` (pairwise cross-variety cosine), `convergence_to_sae`, `lexical_convergence`, MATTR/MTLD, `step_semantic_similarity` / `step_jaccard` / `step_edit_similarity` (round t vs. round t-1); with `pa report --nli` also `nli_edit_supported` / `nli_edit_contradicted` / `nli_original_retained` / `nli_original_contradicted` (claim-level NLI, round t vs. round 0) |
 | `compounding_stat.csv`, `sign_test.json` | Does retention keep falling over rounds? |
+| `arm_comparison.csv` | Paired item-level A1 minus A0 retention per model, variety and round, with 95% CI and sign test |
 | `audit_sample.jsonl` | 30 sampled marker-loss events for manual labelling |
 | `results_table_<arm>.tex`, `results_<arm>.pdf` | Retention table and figure, one per block, model and arm |
 
