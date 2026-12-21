@@ -51,6 +51,7 @@ from pluralistic_alignment.metrics.nli import (
 from pluralistic_alignment.metrics.semantic import (
     Embedder,
     compute_embeddings,
+    compute_round0_similarity,
     compute_semantic_preservation,
 )
 from pluralistic_alignment.metrics.variety.markers import compute_retention
@@ -86,6 +87,7 @@ class PerChainMetrics:
     lexical: pd.DataFrame
     semantic: pd.DataFrame
     step_similarity: pd.DataFrame
+    round0_similarity: pd.DataFrame
     losses: list[dict[str, Any]]
     nli: pd.DataFrame | None = None
 
@@ -127,6 +129,7 @@ def compute_metrics(
         lexical=compute_lexical_diversity(chains),
         semantic=compute_semantic_preservation(embeddings, seeds, embedder),
         step_similarity=compute_step_similarity(chains, embeddings),
+        round0_similarity=compute_round0_similarity(embeddings),
         losses=losses,
         nli=compute_nli_preservation(chains, nli_model) if nli_model else None,
     )
@@ -188,6 +191,9 @@ def aggregate(metrics: PerChainMetrics) -> pd.DataFrame:
         aggregate_with_ci(metrics.semantic, "semantic_preservation", CHAIN_COLS).assign(
             metric="semantic_preservation"
         ),
+        aggregate_with_ci(
+            metrics.round0_similarity, "similarity_to_round0", CHAIN_COLS
+        ).assign(metric="similarity_to_round0"),
         *(
             aggregate_with_ci(metrics.step_similarity, col, CHAIN_COLS).assign(
                 metric=col
