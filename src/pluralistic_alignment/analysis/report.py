@@ -2,7 +2,8 @@
 
 Re-derivable from cached JSONL with no API calls. Writes `results.csv`,
 `compounding_stat.csv`, `sign_test.json`, `audit_sample.jsonl`,
-`results_table.tex` and `results.pdf` to the results directory.
+`results_table_<arm>.tex` and `results_<arm>.pdf` to the results directory
+(the name also carries block and model when a run has more than one).
 """
 
 from __future__ import annotations
@@ -10,7 +11,8 @@ from __future__ import annotations
 import json
 import math
 import random
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -211,7 +213,7 @@ def write_audit_sample(losses: list[dict[str, Any]], out_path: Path) -> None:
 
 
 def write_latex_table(retention_agg: pd.DataFrame, out_path: Path) -> None:
-    """Retention at t=1 and t=MAX_T per variety, averaged over models and arms."""
+    """Retention at t=1 and t=MAX_T per variety, averaged over the rows given."""
     summary = (
         retention_agg.groupby(["variety", "t"])["retention_mean"]
         .mean()
@@ -240,7 +242,18 @@ def write_latex_table(retention_agg: pd.DataFrame, out_path: Path) -> None:
     out_path.write_text("\n".join(lines) + "\n")
 
 
-def write_figure(results: pd.DataFrame, out_path: Path) -> None:
+def split_runs(results: pd.DataFrame) -> Iterator[tuple[str, pd.DataFrame]]:
+    """(file name suffix, rows) for each (block, model, arm), never pooled."""
+    cols = ["block", "model", "arm"]
+    retention = results[results["metric"] == "retention"]
+    varying = [c for c in cols[:2] if retention[c].nunique() > 1] + ["arm"]
+    for values, _ in retention.groupby(cols):
+        run = dict(zip(cols, values, strict=True))
+        suffix = "_".join(re.sub(r"[^\w.-]+", "-", str(run[c])) for c in varying)
+        yield suffix, results[(results[cols] == pd.Series(run)).all(axis=1)]
+
+
+def write_figure(results: pd.DataFrame, out_path: Path, title: str = "") -> None:
     """(a) retention over t per variety, (b) cross-variety convergence over t."""
     retention = results[results["metric"] == "retention"]
     convergence = results[results["metric"] == "convergence"].sort_values("t")
@@ -270,6 +283,7 @@ def write_figure(results: pd.DataFrame, out_path: Path) -> None:
         )
     ax_conv.set(xlabel="iteration $t$", ylabel="mean pairwise similarity")
     ax_conv.set_title("(b) cross-variety convergence")
+    fig.suptitle(title)
     fig.tight_layout()
     fig.savefig(out_path)
 
@@ -280,7 +294,7 @@ def write_report(
     embedder: Embedder,
     nli_model: NLIModel | None = None,
 ) -> None:
-    """Compute everything and write the six output files."""
+    """Compute everything and write the output files."""
     metrics = compute_metrics(inputs, embedder, nli_model)
     check_output_path(results_dir, set(metrics.retention.get("block", [])))
     for warning in sanity_warnings(metrics):
@@ -295,8 +309,10 @@ def write_report(
         json.dumps(sign_test_slopes(metrics.retention), indent=2)
     )
     write_audit_sample(metrics.losses, results_dir / "audit_sample.jsonl")
-    write_latex_table(
-        results[results["metric"] == "retention"], results_dir / "results_table.tex"
-    )
-    write_figure(results, results_dir / "results.pdf")
+    for suffix, run in split_runs(results):
+        write_latex_table(
+            run[run["metric"] == "retention"],
+            results_dir / f"results_table_{suffix}.tex",
+        )
+        write_figure(run, results_dir / f"results_{suffix}.pdf", title=suffix)
     print(f"wrote report to {results_dir}")
