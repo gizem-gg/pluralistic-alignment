@@ -9,8 +9,10 @@ treating every sentence of the hypothesis side as one claim:
   still entails) and `nli_original_contradicted`.
 
 The rest of each direction is neutral: unsupported additions or omissions.
-Long premises are split into overlapping windows. A claim is entailed if any
-window entails it, else contradicted if any window contradicts it.
+Claims are compared with single premise sentences and pairs of neighbours,
+because the model often misses entailment in paragraph-length premises. A claim
+is entailed if any of these entails it, else contradicted if the one sharing the
+most words with it contradicts it.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import pandas as pd
 
 from pluralistic_alignment.schema import ChainKey
 
-NLI_MODEL_NAME = "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7"
+NLI_MODEL_NAME = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
 LABELS = ("entailment", "neutral", "contradiction")
 MAX_PREMISE_WORDS = 200  # leaves room for the claim within 512 tokens
 NLI_COLS = [
@@ -93,18 +95,30 @@ def premise_windows(text: str, max_words: int = MAX_PREMISE_WORDS) -> list[str]:
     return windows
 
 
+def premise_units(text: str) -> list[str]:
+    """Each sentence, and each pair of neighbouring sentences (for merged claims)."""
+    sentences = split_claims(text)
+    return sentences + [" ".join(p) for p in zip(sentences, sentences[1:], strict=False)]
+
+
+def _overlap(a: str, b: str) -> float:
+    x, y = set(a.casefold().split()), set(b.casefold().split())
+    return len(x & y) / len(x | y)
+
+
 def claim_shares(premise: str, hypothesis: str, model: NLIModel) -> tuple[float, float]:
     """(entailed, contradicted) shares of the hypothesis claims; NaN if no text."""
-    windows, claims = premise_windows(premise), split_claims(hypothesis)
-    if not windows or not claims:
+    units, claims = premise_units(premise), split_claims(hypothesis)
+    if not units or not claims:
         return float("nan"), float("nan")
-    labels = model.predict([(w, c) for c in claims for w in windows])
+    labels = model.predict([(u, c) for c in claims for u in units])
     n_entailed = n_contradicted = 0
-    for i in range(len(claims)):
-        found = set(labels[i * len(windows) : (i + 1) * len(windows)])
+    for i, claim in enumerate(claims):
+        found = labels[i * len(units) : (i + 1) * len(units)]
+        closest = max(range(len(units)), key=lambda j: _overlap(units[j], claim))
         if "entailment" in found:
             n_entailed += 1
-        elif "contradiction" in found:
+        elif found[closest] == "contradiction":
             n_contradicted += 1
     return n_entailed / len(claims), n_contradicted / len(claims)
 
