@@ -1,0 +1,12 @@
+{
+  "embeddings": false,
+  "nli": true,
+  "datasets": [
+    "massive_de",
+    "de_wiki",
+    "news_lead",
+    "sci_lead",
+    "wiki_en",
+    "xsid_de"
+  ]
+}
