@@ -1,8 +1,0 @@
-{
-  "embeddings": true,
-  "nli": false,
-  "datasets": [
-    "massive_de",
-    "xsid_de"
-  ]
-}
