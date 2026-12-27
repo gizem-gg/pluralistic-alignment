@@ -1,30 +1,43 @@
+import sys
+from pathlib import Path
+
 import pandas as pd
 import matplotlib.pyplot as plt
 
-folder = "shared_results/results_emb_v3"
-languages = {"English": ["wiki_en", "news_lead", "sci_lead"],
-             "German": ["de_wiki", "massive_de", "xsid_de"]}
-models = ["gemma-3-4b-it", "gpt-oss-20b", "Qwen3.6-35B-A3B"]
-conditions = {"A0": "Neutral", "A1": "Instruct", "A1e": "Instruct-Edit",
-              "A2": "Self-Critique", "A2rand": "Rand-Critique",
-              "A3f-b1.0": "TracedSteer", "A3s-b0.5": "CAA"}
+here = Path(__file__).parent              # the CSV lies next to this script
+df = pd.read_csv(here / "distance_values.csv")
 
-fig, axes = plt.subplots(1, 2, figsize=(7, 3), sharey=True)
+# condition: (colour, marker, line style)
+styles = {"Neutral":       ("#555555", "o", "--"),
+          "Instruct":      ("#2a78d6", "s", "-"),
+          "Instruct-Edit": ("#eb6834", "^", "-"),
+          "Self-Critique": ("#4a3aa7", "D", "-"),
+          "Rand-Critique": ("#1baf7a", "v", "-"),
+          "TracedSteer":   ("#e34948", "P", ":"),
+          "CAA":           ("#eda100", "X", ":")}
+languages = ["English", "German"]
+metrics = ["semantic", "lexical", "edit"]
 
-for ax, (language, datasets) in zip(axes, languages.items()):
-    df = pd.concat(pd.read_csv(f"{folder}/{d}/results.csv").assign(dataset=d) for d in datasets)
-    df = df[(df.metric == "similarity_to_round0") & df.model.isin(models)]
-    df = df[~df.variety.isin(["SAE", "Standard German", "all"])]   # dialects only
+fig, axes = plt.subplots(2, 3, figsize=(7, 4.5), sharex=True, sharey="col")
 
-    for code, name in conditions.items():
-        similarity = df[(df.arm == code) & (df.t >= 1)].groupby("t")["mean"].mean()
-        distance = [0] + list(1 - similarity)      # round 0 is the input itself
-        ax.plot(range(6), distance, marker="o", markersize=3, label=name)
+for row, language in enumerate(languages):
+    for col, metric in enumerate(metrics):
+        ax = axes[row, col]
+        for name, (colour, marker, line) in styles.items():
+            d = df[(df.language == language) & (df.metric == metric) & (df.condition == name)]
+            ax.plot(d["round"], d.distance, color=colour, marker=marker,
+                    linestyle=line, markersize=4, label=name)
+        if row == 0:
+            ax.set_title(metric.capitalize())
+        ax.set_xticks(range(6))
+    axes[row, 0].set_ylabel(language)
 
-    ax.set_title(language)
+for ax in axes[1]:
     ax.set_xlabel("Round")
+axes[0, 0].set_ylim(bottom=0)
+axes[0, 1].set_ylim(bottom=0)
+axes[0, 2].set_ylim(bottom=0)
 
-axes[0].set_ylabel("Distance from input")
-fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=4, fontsize=8)
-fig.tight_layout(rect=(0, 0, 1, 0.83))
-fig.savefig("distance_semantic.pdf")
+fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=4, fontsize=8)
+fig.tight_layout(rect=(0, 0, 1, 0.88))
+fig.savefig("distance_from_input.pdf")
